@@ -300,7 +300,7 @@ export class NdviImageryJobStore {
       job.completedAt = this.now().toISOString();
       job.error = {
         code: error?.code || 'imagery_job_failed',
-        message: error?.message || 'Falha ao processar imagem.',
+        message: error?.message || (typeof error === 'string' ? error : 'Falha ao processar imagem.'),
         retryable: isRecoverableProviderFailure(error),
         details: error?.details || null,
       };
@@ -312,6 +312,12 @@ export class NdviImageryJobStore {
         stage: 'failed',
         durationMs: this.now().getTime() - startedMs,
         error: job.error?.code,
+        // GEE pode rejeitar com string; preservar diagnóstico sem imprimir
+        // mensagem bruta (pode conter URLs assinadas/credenciais).
+        errorType: typeof error,
+        providerStatus: error?.status || null,
+        sceneIdKind: String(job.payload?.sceneId || '').startsWith('COPERNICUS/')
+          ? 'gee_asset' : 'external_id',
       });
     } finally {
       clearInterval(heartbeat);

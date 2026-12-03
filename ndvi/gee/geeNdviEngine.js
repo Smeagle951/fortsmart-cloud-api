@@ -3,6 +3,7 @@ import { NDVI_ENGINE_VERSION } from '../sentinelNdviReliability.js';
 import { validateRasterResult } from '../validateRasterResult.js';
 import { PNG } from 'pngjs';
 import { colorBucketsFromRgbaPixels } from '../ndviColormap.js';
+import { resolveGeeSceneIdentity } from './geeSceneIdentity.js';
 
 const DATASET = 'COPERNICUS/S2_SR_HARMONIZED';
 const CLOUD_SCORE_PLUS = 'GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED';
@@ -731,6 +732,8 @@ async function resolveGeeAnalysisImage(gee, {
   fastPrepare = false,
 }) {
   if (sceneId) {
+    const identity = await resolveGeeSceneIdentity(gee, { sceneId, imageDate, geometry });
+    sceneId = identity.sceneId;
     const image = prepareAnalysisImage(gee, gee.Image(sceneId), {
       fast: fastPrepare,
     });
@@ -744,6 +747,8 @@ async function resolveGeeAnalysisImage(gee, {
     return {
       image,
       selectedSceneId: sceneId,
+      requestedSceneId: identity.requestedSceneId,
+      sceneResolution: identity.resolution,
       acquisitionDate,
       processingType: 'single_scene',
       compositeStart: null,
@@ -2481,6 +2486,8 @@ export async function createGeeNdviEngine({ publicBaseUrl = '', fetchImpl = glob
           lookbackDaysUsed: typeof resolved !== 'undefined' ? resolved.lookbackDaysUsed : null,
           imageScore: typeof resolved !== 'undefined' ? resolved.imageScore : null,
           imageId: selectedSceneId,
+          requestedSceneId: resolved.requestedSceneId || sceneId,
+          sceneResolution: resolved.sceneResolution || 'date_search',
           acquisitionDate: selectedImageDate,
           nativeAnalysisScaleMeters: analysisScaleForMode(mode),
           ndviEngineVersion: rendererVersion,
@@ -2996,6 +3003,8 @@ export async function createGeeNdviEngine({ publicBaseUrl = '', fetchImpl = glob
           lookbackDaysUsed: resolved.lookbackDaysUsed,
           imageScore: resolved.imageScore,
           imageId: selectedSceneId,
+          requestedSceneId: resolved.requestedSceneId || sceneId,
+          sceneResolution: resolved.sceneResolution || 'date_search',
           acquisitionDate: selectedImageDate,
           requestedDate: requestedDate || imageDate || selectedImageDate,
           objective,

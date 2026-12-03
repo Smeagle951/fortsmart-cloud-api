@@ -1281,11 +1281,10 @@ class SoilSamplingNdviService {
       readyModes: Object.keys(layersByMode),
       pendingModes,
     });
-    // A prévia precisa chegar antes dos reducers e thumbnails mais caros do
-    // GEE. Para NDVI básico, usa primeiro o Process API do Copernicus; a
-    // versão final continua preferindo GEE e o fallback por modo permanece.
+    // GEE pronto permanece principal também na prévia rápida.
     const preferCopernicusFastPreview =
       !explicitlyRequestedGee &&
+      !this._geeReady({ packageMode: true, preferredProvider }) &&
       ['fast', 'fastPreview'].includes(resolutionKind) &&
       pendingModes.every((mode) =>
         ['ndvi_absolute', 'ndvi_contrast'].includes(mode));
@@ -1842,7 +1841,9 @@ class SoilSamplingNdviService {
     if (!targetSceneId) {
         stage = 'search_fallback';
         logGenerateStage(meta, stage);
-      const scenes = await this.catalogClient.searchSentinelScenes({
+      const scenes = await (geeAvailable
+        ? this.geeClient.searchScenes.bind(this.geeClient)
+        : this.catalogClient.searchSentinelScenes.bind(this.catalogClient))({
         polygon,
         startDate: startDate || imageDate,
         endDate: endDate || imageDate,
